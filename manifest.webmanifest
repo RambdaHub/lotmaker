@@ -1,0 +1,16 @@
+{
+  "name": "LotMaker · 랏메이커",
+  "short_name": "랏메이커",
+  "description": "핸드메이드 상품의 레시피, 제작, 검수, 완성품 재고 관리",
+  "lang": "ko",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#EDF0F0",
+  "theme_color": "#EDF0F0",
+  "icons": [
+    { "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "./icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
