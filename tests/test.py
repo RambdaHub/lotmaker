@@ -148,6 +148,12 @@ with sync_playwright() as pw:
             if ev(f"()=>{{open('{v}',{i});const b=$('#mB'),x=b.scrollWidth>b.clientWidth+1;$('#dMain').close();return x}}"): bad.append((wd,v))
         if ev("()=>{recipeForm(D.recipes[0]);const b=$('#dForm .db'),x=b.scrollWidth>b.clientWidth+1;F=null;$('#dForm').close();return x}"): bad.append((wd,'form'))
     ok('360·390·768·1366px에서 가로 넘침 없음', not bad,bad); p.set_viewport_size({'width':390,'height':844})
+    # 상단 고정: 아이폰 노치(59px)를 흉내 내어 스크롤 뒤에도 본문이 비치지 않는지 픽셀로 확인
+    ev("()=>{$('#dMain').open&&$('#dMain').close()}"); p.locator('#nav [data-t=recipe]').click(); cdp=cx.new_cdp_session(p); cdp.send('Emulation.setSafeAreaInsetsOverride',{'insets':{'top':59,'bottom':34}}); ev("()=>{const d=document.createElement('div');d.id='tall';d.style.cssText='height:3000px;background:#f0f';$('#page').prepend(d);scrollTo(0,900)}"); p.wait_for_timeout(300)
+    hb=ev("(()=>{const r=$('.top').getBoundingClientRect();return [r.top,r.left,r.width,r.height]})()"); from PIL import Image; import io as _io
+    im=Image.open(_io.BytesIO(p.screenshot())).convert('RGB'); W=im.width; top=[im.getpixel((x,y)) for y in range(0,int(hb[3]*2)-1,3) for x in list(range(0,24,4))+list(range(W//2-10,W//2+10,5))+list(range(W-20,W,4))]
+    ok('스크롤해도 헤더와 상태 표시줄 영역이 완전히 불투명', hb[0]==0 and hb[1]==0 and hb[2]==390 and hb[3]>=59+60 and not any(c==(255,0,255) for c in top) and im.getpixel((10,10))==(237,240,240) and im.getpixel((200,int(hb[3]*2)+6))==(255,0,255),(hb,set(top)))
+    ok('theme-color가 배경색과 같고 블러 없음', ev("document.querySelector('meta[name=theme-color]').content")=='#EDF0F0' and ev("getComputedStyle(document.body).backgroundColor")=='rgb(237, 240, 240)' and ev("[...document.querySelectorAll('body *')].every(e=>{const s=getComputedStyle(e);return s.backdropFilter==='none'&&s.filter==='none'})")); ev("()=>{$('#tall').remove()}"); shot('11-top'); cdp.send('Emulation.setSafeAreaInsetsOverride',{'insets':{}})
     # 17 랏로그: 랏로그 앱 자신의 함수가 만든 데이터와 비교
     if (LOTS/'lotlog/index.html').exists():
         lc=br.new_context(locale='ko-KR'); l=lc.new_page(); l.route(re.compile('supabase|jsdelivr'),lambda r:r.abort()); l.goto(B+'/lotlog/'); l.wait_for_timeout(600)

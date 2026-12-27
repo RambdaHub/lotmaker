@@ -8,6 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="랏메이커">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#EDF0F0">
 <meta name="format-detection" content="telephone=no">
 <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
@@ -21,7 +22,7 @@
   --font:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Malgun Gothic","Noto Sans KR","Noto Sans CJK KR",sans-serif}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-html{-webkit-text-size-adjust:100%}
+html{-webkit-text-size-adjust:100%;background-color:var(--bg);scroll-padding-top:calc(72px + env(safe-area-inset-top))}
 html:has(dialog[open]){overflow:hidden}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 var(--font);word-break:keep-all;overflow-wrap:anywhere;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 button,input,textarea,select{font:inherit;color:inherit}
@@ -38,7 +39,9 @@ h1,h2,h3,p,dl,dd,ul{margin:0;padding:0}ul{list-style:none}
 #syncB{position:relative}#syncB.dot::after{content:'';position:absolute;top:7px;right:7px;width:10px;height:10px;border-radius:50%;background:var(--bad);border:2px solid #fff}
 .lk{border:0;background:none;color:var(--over);font-weight:600;min-height:44px;padding:0 4px;text-decoration:underline;text-underline-offset:3px}
 .btns{display:flex;flex-wrap:wrap;gap:8px}.btns.f .btn{flex:1 1 130px}
-.top{display:flex;align-items:center;gap:8px;padding-top:calc(10px + env(safe-area-inset-top));padding-bottom:10px}
+/* 상단 고정: 불투명한 배경이 노치·상태 표시줄 영역까지 화면 전체 폭을 채움. 반투명·블러는 쓰지 않음 */
+.top{position:sticky;top:0;z-index:25;background-color:var(--bg);display:flex;align-items:center;gap:8px;padding:calc(10px + env(safe-area-inset-top)) max(12px,env(safe-area-inset-right),calc((100% - 1216px)/2)) 10px max(12px,env(safe-area-inset-left),calc((100% - 1216px)/2))}
+body::before{content:"";position:fixed;z-index:26;inset:0 0 auto;height:env(safe-area-inset-top);background-color:var(--bg);pointer-events:none}
 .brand{font-size:19px;font-weight:800;letter-spacing:-.02em;margin-right:auto}.brand span{font-weight:500;color:var(--sub);font-size:15px;margin-left:4px}
 .tabs{display:flex;background:#DCE2E2;border-radius:10px;padding:3px}
 .tabs button{flex:1 1 0;border:0;background:none;border-radius:8px;min-height:40px;padding:0 8px;font-weight:600;color:#48535A;white-space:nowrap}
@@ -105,7 +108,7 @@ dialog[open]{display:flex;flex-direction:column}dialog::backdrop{background:#121
 </style>
 </head>
 <body>
-<header class="wrap top"><h1 class="brand">LotMaker<span>랏메이커</span></h1><nav id="nav" aria-label="주 메뉴"></nav><button class="btn ic" data-a="cloud" id="syncB" aria-label="수동 동기화"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.3-4L4 9M4 4v5h5M4 13a8 8 0 0 0 14.3 4L20 15M20 20v-5h-5"/></svg></button><button class="btn ic" data-a="settings" aria-label="설정"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button></header>
+<header class="top"><h1 class="brand">LotMaker<span>랏메이커</span></h1><nav id="nav" aria-label="주 메뉴"></nav><button class="btn ic" data-a="cloud" id="syncB" aria-label="수동 동기화"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.3-4L4 9M4 4v5h5M4 13a8 8 0 0 0 14.3 4L20 15M20 20v-5h-5"/></svg></button><button class="btn ic" data-a="settings" aria-label="설정"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button></header>
 <main class="wrap" id="page"><p class="sub">불러오는 중이에요…</p></main>
 <dialog id="dMain" aria-labelledby="mT"><div class="dh"><button class="btn ic" data-a="back" id="mBack" aria-label="뒤로"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2 id="mT"></h2><button class="btn ic" data-a="closeMain" aria-label="닫기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="db" id="mB"></div></dialog>
 <dialog id="dForm" aria-labelledby="fT"><div class="dh"><h2 id="fT"></h2><button class="btn ic" data-a="closeForm" aria-label="닫기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="db"><form id="fB" autocomplete="off"></form><p class="note err" id="fE" role="alert" hidden style="margin-top:12px"></p></div><div class="df"><button class="btn" data-a="closeForm">취소</button><button class="btn p" data-a="saveForm" id="fS">저장</button></div></dialog>
