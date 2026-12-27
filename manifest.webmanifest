@@ -3,7 +3,7 @@
   "short_name": "랏메이커",
   "description": "핸드메이드 상품의 레시피, 제작, 검수, 완성품 재고 관리",
   "lang": "ko",
-  "id": "./",
+  "id": "/lotmaker/",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

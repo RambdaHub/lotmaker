@@ -149,3 +149,15 @@
 통과 실행 중 오류 없음
 
 69개 중 69개 통과
+통과 manifest를 오류 없이 읽음
+통과 name·short_name·standalone·start_url·scope
+통과 아이콘 192x192 실제 크기와 형식
+통과 아이콘 512x512 실제 크기와 형식
+통과 크로미움 설치 조건 오류 0개 (Installable)
+통과 서비스 워커가 올바른 경로로 활성화됨
+통과 오프라인에서도 앱이 열림
+앱 id: {'lotmaker': '/lotmaker/', 'lotlog': '/', 'lotprice': '/lotprice/'}
+통과 다른 앱과 앱 id가 겹치지 않음
+통과 없는 파일 요청 없음
+
+9개 중 9개 통과

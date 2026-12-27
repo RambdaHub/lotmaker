@@ -302,7 +302,7 @@ addEventListener('storage', e => { if (e.key === K_SB) { SB = readSB(); if (db) 
   try { bc = new BroadcastChannel('lotmaker'); bc.onmessage = async () => { await reload(); await loadBase(); refresh(); }; } catch {}
   render(); document.body.dataset.ready = 1;
   sweepPhotos().catch(() => {});
-  if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.claude) navigator.serviceWorker.register('./sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && isSecureContext && !window.claude) navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' }).catch(() => {});
   const d = await kvGet('draft:recipe'); if (d) { if (await ask('작성하던 레시피가 있어요', `<p><b>${esc(d.ed.name || '이름 없는 레시피')}</b><br>이어서 쓸까요?</p>`, '이어서 쓰기', false, '버리기')) recipeForm(d.key ? get('recipes', d.key) || null : null, d.ed); else await kvDel('draft:recipe'); }
 })();
 </script>

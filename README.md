@@ -83,6 +83,8 @@
 
 `python3 tests/test.py` (Python용 Playwright 필요). 결과는 `TEST_RESULTS.txt`에 있습니다. 랏로그·랏프라이스 저장소를 `LOTS` 환경 변수의 폴더에 두면 실제 두 앱을 띄워 연동까지 검사합니다.
 
+`python3 tests/test_pwa.py`는 크로미움의 PWA 설치 조건, 서비스 워커, 오프라인 실행을 검사합니다. `manifest.webmanifest`의 `id`는 `/lotmaker/`로 두세요. `./`로 쓰면 도메인 최상위(`/`)로 해석되어 같은 계정의 다른 앱과 같은 앱으로 취급됩니다.
+
 `python3 tests/test_supabase.py`는 로컬 PostgreSQL에 `supabase_schema.sql`을 실제로 실행하고 Supabase API를 흉내 낸 서버로 연동을 검사합니다. 실제 Supabase에는 접속하지 않습니다.
 
 크로미움의 휴대폰·PC 화면 크기에서 검사했습니다. **실제 아이폰 Safari에서는 확인하지 못했습니다.** 카메라 사진 넣기, 공유 시트로 파일 저장, 화면 잠금 뒤 타이머, 홈 화면 앱의 오프라인 실행은 처음에 직접 확인해 주세요.
