@@ -1,6 +1,7 @@
 # 실행: python3 tests/test_pwa.py — 크로미움의 설치 조건 검사(DevTools Manifest 화면과 같은 기준)를 그대로 부름
 import http.server, json, os, pathlib, sys, tempfile, threading
 from playwright.sync_api import sync_playwright
+sys.path.insert(0,str(pathlib.Path(__file__).parent)); from fake_auth import signed
 ROOT=pathlib.Path(__file__).resolve().parent.parent; LOTS=pathlib.Path(os.environ.get('LOTS','/home/claude/rambdahub')); R=[]; GOT=[]
 def ok(n,c,x=''): R.append(bool(c)); print(('통과 ' if c else '실패 ')+n+('' if c else f'  → {x}'),flush=True)
 class H(http.server.SimpleHTTPRequestHandler):
@@ -14,7 +15,7 @@ class H(http.server.SimpleHTTPRequestHandler):
 H.extensions_map={**H.extensions_map,'.webmanifest':'application/manifest+json'}
 srv=http.server.ThreadingHTTPServer(('127.0.0.1',0),H); threading.Thread(target=srv.serve_forever,daemon=True).start(); B=f'http://localhost:{srv.server_port}'
 with sync_playwright() as pw:
-    cx=pw.chromium.launch_persistent_context(tempfile.mkdtemp(),viewport={'width':1366,'height':860},locale='ko-KR'); ids={}
+    cx=pw.chromium.launch_persistent_context(tempfile.mkdtemp(),viewport={'width':1366,'height':860},locale='ko-KR'); signed(cx); ids={}
     for a in ('lotmaker','lotlog','lotprice'):
         if a!='lotmaker' and not (LOTS/a/'index.html').exists(): continue
         p=cx.new_page(); p.goto(f'{B}/{a}/'); p.wait_for_timeout(1500); c=cx.new_cdp_session(p); ids[a]=c.send('Page.getAppManifest').get('manifest',{}).get('id')

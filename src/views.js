@@ -68,9 +68,9 @@ const VIEWS = {
   },
   cloud() {
     const [st, c] = sbStatus(), n = dirtyN(), on = !!SB.session;
-    return ['Supabase 연동', `<div class="row"><div class="hd"><b>연결 상태</b>${bd(st, c)}</div>${dl([['Project URL', SB.url || '입력 전'], ['키', SB.key ? SB.key.slice(0, 6) + '••••' + SB.key.slice(-4) : '입력 전'], ['계정', SB.session?.email || '로그인 전']])}
-    ${navigator.onLine === false ? '<p class="note" style="margin-top:10px">오프라인이에요. 기록은 이 기기에 계속 저장돼요.</p>' : sbState.msg && !sbState.ok && on ? `<p class="note err" style="margin-top:10px">${esc(sbState.msg)}</p>` : SB.url && SB.key && !on ? '<p class="note warn" style="margin-top:10px">로그인하면 랏로그를 바로 불러오고 동기화할 수 있어요.</p>' : ''}
-    <div class="btns f" style="margin-top:10px">${!SB.url || !SB.key ? '<button class="btn p" data-a="sbEdit">주소와 키 입력</button>' : `${on ? '<button class="btn" data-a="sbTest">연결 테스트</button><button class="btn" data-a="sbOut">로그아웃</button>' : '<button class="btn p" data-a="sbIn">로그인</button>'}<button class="btn" data-a="sbEdit">연결 정보 수정</button>`}</div></div>
+    return ['Supabase 연동', `<div class="row"><div class="hd"><b>연결 상태</b>${bd(st, c)}</div>${dl([['Project URL', SB.url], ['키', SB.key.slice(0, 6) + '••••' + SB.key.slice(-4)], ['계정', Gate.email]])}
+    ${navigator.onLine === false ? '<p class="note" style="margin-top:10px">오프라인이에요. 기록은 이 기기에 계속 저장돼요.</p>' : sbState.msg && !sbState.ok && on ? `<p class="note err" style="margin-top:10px">${esc(sbState.msg)}</p>` : ''}
+    <div class="btns f" style="margin-top:10px"><button class="btn" data-a="sbTest">연결 테스트</button></div></div>
     <section class="sec"><h3>랏로그</h3><button class="btn${on ? ' p' : ''}" style="width:100%" data-a="lotlog">랏로그에서 불러오기</button><p class="sub sm" style="margin-top:8px">읽기만 해요. 사용한 재료를 랏로그 재고에서 빼려면 ‘랏로그 출고 CSV’를 이용하세요.</p></section>
     <section class="sec"><h3>기기 사이 수동 동기화</h3>${dl([['마지막 동기화', base.last ? ymdhm(base.last) : '아직 없음'], ['올리지 않은 변경', `${nf(n)}개`]])}${sbState.noTable && on ? '<p class="note warn" style="margin-top:10px">동기화용 테이블이 아직 없어요. supabase_schema.sql을 Supabase SQL Editor에서 한 번 실행해 주세요. 랏로그 불러오기는 지금도 쓸 수 있어요.</p>' : ''}<div class="btns f" style="margin-top:10px"><button class="btn${on ? ' p' : ''}" data-a="push"${on ? '' : ' disabled'}>클라우드에 올리기</button><button class="btn" data-a="pull"${on ? '' : ' disabled'}>클라우드에서 내려받기</button></div>
     <p class="sub sm" style="margin-top:10px">버튼을 누를 때만 맞춰요. 자동·실시간 동기화가 아니에요. 다른 기기로 옮기기 전에 올리고, 옮긴 기기에서 먼저 내려받으세요. 같은 계정뿐 아니라 이 프로젝트에 로그인할 수 있는 모두가 같은 기록을 함께 써요.</p></section>`];
@@ -78,6 +78,7 @@ const VIEWS = {
   settings() {
     const S = D.S, tr = STORES.filter(s => s !== 'ledger').flatMap(s => D[s].filter(x => x.deletedAt));
     return ['설정', `<div class="btns f"><button class="btn p" data-a="backup">전체 백업</button><button class="btn" data-a="import">백업·공유 파일 가져오기</button></div><p class="sub sm" style="margin-top:8px">입력한 내용은 이 기기의 이 브라우저에 자동으로 저장돼요. 다른 기기와 자동으로 맞춰지지 않아요. 옮길 때는 백업 파일이나 아래 수동 동기화를 쓰세요.${S.backupAt ? ` 마지막 백업: ${dt(S.backupAt)}` : ' 아직 백업한 적이 없어요.'}</p>
+    <section class="sec"><h3>계정</h3><div class="hd" style="display:flex;align-items:center;gap:10px"><b id="acct" style="flex:1;overflow-wrap:anywhere">${esc(Gate.email)}</b><button class="btn" data-a="sbOut">로그아웃</button></div><p class="sub sm" style="margin-top:8px">같은 주소의 랏로그·랏프라이스와 로그인을 함께 써요. 여기서 로그아웃하면 이 브라우저의 다른 앱도 로그아웃돼요.</p></section>
     <section class="sec"><h3>Supabase 연동 ${bd(...sbStatus())}</h3><p class="sub sm" style="margin-bottom:8px">랏로그 재료 바로 불러오기와 기기 사이 수동 동기화를 해요.</p><button class="btn" style="width:100%" data-a="cloud">연결·동기화 열기</button></section>
     <section class="sec"><h3>랏로그·랏프라이스</h3><div class="btns f"><button class="btn" data-a="lotlog">랏로그에서 불러오기</button><button class="btn" data-a="lotlogOut">랏로그 출고 CSV</button><button class="btn" data-a="lotprice">랏프라이스로 원가 보내기</button></div></section>
     <section class="sec"><h3>CSV 내보내기</h3><div class="btns">${Object.keys(TABLES).map(k => `<button class="btn" data-a="csv" data-k="${k}">${k}</button>`).join('')}</div></section>

@@ -1,59 +1,33 @@
 /* ════ 7-2. Supabase 연결 ════
-   주소·키·로그인 정보는 이 브라우저의 localStorage에만 둠. 비밀번호는 저장하지 않음 */
+   로그인과 세션은 Gate(src/gate.js)가 맡고, 여기서는 Gate.token()으로 받은 토큰을 붙인 요청만 보냄 */
 const K_SB = 'lotmaker:supabase', BKT_P = 'lotmaker-photos', LL_TBL = 'lotlog_orders', LL_BKT = 'thumbnails';
 const sbErr = (kind, m) => Object.assign(Error(m), { kind });
-const readSB = () => { try { const o = JSON.parse(localStorage.getItem(K_SB)); return { url: '', key: '', session: null, ...(o && typeof o === 'object' ? o : {}) }; } catch { return { url: '', key: '', session: null }; } };
-let SB = readSB(), sbState = { ok: false, err: '', noTable: false }, refreshing = null;
-const saveSB = () => { try { localStorage.setItem(K_SB, JSON.stringify(SB)); } catch { throw Error('이 브라우저에 연결 정보를 저장할 수 없어요. 개인정보 보호 모드를 확인해 주세요.'); } };
-const sbStatus = () => !SB.url || !SB.key ? ['연결 안 됨', ''] : !SB.session ? ['로그인 필요', 'y'] : navigator.onLine === false ? ['연결 안 됨', ''] : sbState.err ? ['오류', 'r'] : sbState.ok ? ['연결됨', 'g'] : ['연결 안 됨', ''];
-function cleanUrl(v) {
-  let u; try { u = new URL(/^[a-z]+:\/\//i.test(str(v)) ? str(v) : 'https://' + str(v)); } catch { throw Error('Project URL 형식이 맞지 않아요. 예: https://프로젝트.supabase.co'); }
-  if (u.hostname.endsWith('supabase.com')) throw Error('대시보드 주소가 아니라 ‘.supabase.co’로 끝나는 Project URL을 넣어 주세요.');
-  if (u.protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(u.hostname)) throw Error('https로 시작하는 주소를 넣어 주세요.'); return u.origin;
-}
-function isSecret(k) { if (/^sb_secret_/.test(k)) return true; try { return JSON.parse(atob(k.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).role === 'service_role'; } catch { return false; } }
+const SB = { get url() { return Gate.url; }, get key() { return Gate.key; }, get session() { return Gate.on ? { email: Gate.email } : null; } };
+let sbState = { ok: false, err: '', noTable: false };
+const sbStatus = () => !SB.session ? ['로그인 필요', 'y'] : navigator.onLine === false ? ['연결 안 됨', ''] : sbState.err ? ['오류', 'r'] : sbState.ok ? ['연결됨', 'g'] : ['확인 전', ''];
 /* 모든 서버 요청은 여기로만 나감. 읽기(GET)가 아닌 요청은 아래 주소만 허용하므로 랏로그 테이블·사진에는 쓸 수 없음 */
-const WRITE_OK = /^\/(auth\/v1\/(token|logout)\?|rest\/v1\/rpc\/lotmaker_(pull|push)$|storage\/v1\/object\/lotmaker-photos\/ph_[a-z0-9]+(-t)?\.jpg$)/;
+const WRITE_OK = /^\/(rest\/v1\/rpc\/lotmaker_(pull|push)$|storage\/v1\/object\/lotmaker-photos\/ph_[a-z0-9]+(-t)?\.jpg$)/;
 async function sbSend(method, path, { body, token, headers, blob, ms = 20000 } = {}) {
   if (method !== 'GET' && !WRITE_OK.test(path)) throw Error('랏로그 데이터는 읽기만 할 수 있어요.');
-  if (window.claude?.use) throw sbErr('net', 'claude.ai 안에서 연 화면에서는 Supabase에 연결할 수 없어요. GitHub Pages에 올린 앱에서 이용해 주세요.');
-  if (!SB.url || !SB.key) throw sbErr('set', '설정의 Supabase 연동에서 주소와 키를 먼저 입력해 주세요.');
+  if (!token) throw sbErr('login', '로그인이 필요해요.'); // 로그인하지 않은(anon) 요청은 보내지 않음
   const c = new AbortController(), t = setTimeout(() => c.abort(), ms);
   try {
-    const r = await fetch(SB.url + path, { method, signal: c.signal, cache: 'no-store', headers: { apikey: SB.key, ...(token ? { Authorization: 'Bearer ' + token } : {}), ...(body !== undefined && !blob ? { 'Content-Type': 'application/json' } : {}), ...headers }, body: body === undefined ? undefined : blob ? body : JSON.stringify(body) });
+    const r = await fetch(SB.url + path, { method, signal: c.signal, cache: 'no-store', headers: { apikey: SB.key, Authorization: 'Bearer ' + token, ...(body !== undefined && !blob ? { 'Content-Type': 'application/json' } : {}), ...headers }, body: body === undefined ? undefined : blob ? body : JSON.stringify(body) });
     if (r.ok && blob === 'get') return { ok: true, status: r.status, data: await r.blob() };
     const x = await r.text(); let j = null; try { j = x ? JSON.parse(x) : null; } catch {} return { ok: r.ok, status: r.status, data: j };
-  } catch { throw sbErr('net', navigator.onLine === false ? '오프라인이에요. 이 기기에 저장된 기록은 그대로 쓸 수 있어요.' : '서버에 연결하지 못했어요. 인터넷 연결과 Project URL을 확인해 주세요.'); } finally { clearTimeout(t); }
+  } catch { throw sbErr('net', navigator.onLine === false ? '오프라인이에요. 이 기기에 저장된 기록은 그대로 쓸 수 있어요.' : '서버에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.'); } finally { clearTimeout(t); }
 }
 const badKey = r => /api key/i.test(JSON.stringify(r.data || ''));
-const E_KEY = () => sbErr('key', '키가 맞지 않아요. Publishable(또는 anon) 키를 다시 확인해 주세요.'), E_LOGIN = () => sbErr('login', '로그인이 만료됐어요. 다시 로그인해 주세요.');
-const toSess = (b, mail) => ({ access: b.access_token, refresh: b.refresh_token, exp: Date.now() + (+b.expires_in || 3600) * 1000, email: b.user?.email || mail || '' });
-async function sbLogin(email, password) {
-  const r = await sbSend('POST', '/auth/v1/token?grant_type=password', { body: { email, password } });
-  if (r.ok && r.data?.access_token) { SB.session = toSess(r.data, email); sbState = { ok: true, err: '', noTable: false }; return saveSB(); }
-  const code = r.data?.error_code || r.data?.code || r.data?.error || '';
-  if (badKey(r)) throw E_KEY(); if (code === 'email_not_confirmed') throw sbErr('auth', '아직 인증되지 않은 이메일이에요.'); if (r.status === 429) throw sbErr('auth', '시도가 너무 많았어요. 잠시 뒤 다시 로그인해 주세요.');
-  if ([400, 401, 422].includes(r.status)) throw sbErr('auth', '이메일 또는 비밀번호가 맞지 않아요.'); throw sbErr('srv', `로그인하지 못했어요. Project URL을 확인해 주세요. (오류 ${r.status})`);
-}
-async function sbToken(force) {
-  const s = SB.session; if (!s) throw sbErr('login', 'Supabase에 로그인해 주세요.'); if (!force && s.exp - Date.now() > 60000) return s.access;
-  return refreshing ||= (async () => {
-    const o = readSB().session; if (o && o.refresh !== s.refresh && o.exp - Date.now() > 60000) { SB.session = o; return o.access; } // 다른 창이 먼저 연장한 경우
-    const r = await sbSend('POST', '/auth/v1/token?grant_type=refresh_token', { body: { refresh_token: s.refresh } });
-    if (r.ok && r.data?.access_token) { if (SB.session !== s) throw E_LOGIN(); SB.session = toSess(r.data, s.email); saveSB(); return SB.session.access; }
-    if (badKey(r)) throw E_KEY(); if (r.status >= 400 && r.status < 500 && r.status !== 429) { if (SB.session === s) { SB.session = null; saveSB(); } throw E_LOGIN(); } throw sbErr('srv', `로그인을 연장하지 못했어요. (오류 ${r.status})`);
-  })().finally(() => { refreshing = null; });
-}
+const E_KEY = () => sbErr('key', '연결 키가 맞지 않아요. 로그아웃한 뒤 키를 다시 입력해 주세요.'), E_LOGIN = () => sbErr('login', '로그인이 만료됐어요. 다시 로그인해 주세요.');
 async function sbCall(method, path, o = {}) {
   try {
-    let r = await sbSend(method, path, { ...o, token: await sbToken() });
-    if (r.status === 401 && !badKey(r)) { r = await sbSend(method, path, { ...o, token: await sbToken(true) }); if (r.status === 401 && !badKey(r)) { SB.session = null; saveSB(); throw E_LOGIN(); } }
+    let r = await sbSend(method, path, { ...o, token: await Gate.token() });
+    if (r.status === 401 && !badKey(r)) { r = await sbSend(method, path, { ...o, token: await Gate.token(true) }); if (r.status === 401 && !badKey(r)) { Gate.expired(); throw E_LOGIN(); } }
     if (badKey(r)) throw E_KEY(); return r;
-  } catch (e) { if (e.kind) sbState = { ...sbState, ok: false, err: ['login', 'set', 'net'].includes(e.kind) ? '' : e.message, msg: e.message }; throw e; }
+  } catch (e) { if (e.kind) sbState = { ...sbState, ok: false, err: ['login', 'net'].includes(e.kind) ? '' : e.message, msg: e.message }; throw e; }
 }
-async function sbLogout() { const s = SB.session; SB.session = null; sbState = { ok: false, err: '', noTable: false }; saveSB(); if (s) sbSend('POST', '/auth/v1/logout?scope=local', { token: s.access }).catch(() => {}); }
 async function sbTest() { // 랏로그 읽기 권한과 동기화 테이블 준비 여부를 함께 확인
-  const r = await sbCall('GET', `/rest/v1/${LL_TBL}?select=id&limit=1`), bad = !r.ok ? (r.status === 404 ? '이 프로젝트에 랏로그 테이블(lotlog_orders)이 없어요. Project URL을 확인해 주세요.' : r.status === 403 ? '이 계정은 랏로그를 볼 권한이 없어요.' : `랏로그를 읽지 못했어요. (오류 ${r.status})`) : '';
+  const r = await sbCall('GET', `/rest/v1/${LL_TBL}?select=id&limit=1`), bad = !r.ok ? (r.status === 404 ? '이 프로젝트에 랏로그 테이블(lotlog_orders)이 없어요.' : r.status === 403 ? '이 계정은 랏로그를 볼 권한이 없어요.' : `랏로그를 읽지 못했어요. (오류 ${r.status})`) : '';
   const t = await sbCall('GET', '/rest/v1/lotmaker_settings?select=id&limit=1'); sbState = { ok: !bad, err: bad, noTable: !t.ok }; if (bad) throw sbErr('srv', bad);
   return { lotlog: Array.isArray(r.data) && r.data.length > 0, tables: t.ok };
 }
@@ -63,7 +37,7 @@ async function lotlogFromCloud() {
   const at = Date.now(), rows = []; let last = null;
   for (;;) {
     const r = await sbCall('GET', `/rest/v1/${LL_TBL}?select=id,data,updated_at&order=id&limit=500${last === null ? '' : '&id=gt.' + encodeURIComponent(last)}`);
-    if (!r.ok) throw sbErr('srv', r.status === 404 ? '랏로그 테이블을 찾지 못했어요. Project URL을 확인해 주세요.' : r.status === 403 ? '이 계정은 랏로그를 볼 권한이 없어요.' : `랏로그를 읽지 못했어요. (오류 ${r.status})`);
+    if (!r.ok) throw sbErr('srv', r.status === 404 ? '랏로그 테이블을 찾지 못했어요.' : r.status === 403 ? '이 계정은 랏로그를 볼 권한이 없어요.' : `랏로그를 읽지 못했어요. (오류 ${r.status})`);
     if (!Array.isArray(r.data)) throw sbErr('srv', '서버 응답을 읽지 못했어요.'); if (!r.data.length) break; rows.push(...r.data); last = r.data[r.data.length - 1].id; if (r.data.length < 500) break;
   }
   if (!rows.length) throw sbErr('srv', '읽을 수 있는 랏로그 기록이 없어요. 기록이 없거나, 이 계정에 볼 권한이 없을 수 있어요.'); // 권한이 없으면 오류 대신 빈 목록이 옴

@@ -1,6 +1,7 @@
 # 실행: python3 tests/test.py  (playwright 필요, 랏로그·랏프라이스 저장소를 LOTS 경로에 두면 연동까지 검사)
 import json, os, re, sys, threading, http.server, functools, pathlib, struct, zlib
 from playwright.sync_api import sync_playwright
+sys.path.insert(0,str(pathlib.Path(__file__).parent)); from fake_auth import signed
 ROOT=pathlib.Path(__file__).resolve().parent.parent; LOTS=pathlib.Path(os.environ.get('LOTS','/home/claude/rambdahub')); OUT=pathlib.Path('/tmp/lm'); OUT.mkdir(exist_ok=True); SHOT=os.environ.get('SHOT')
 class H(http.server.SimpleHTTPRequestHandler):
     def translate_path(s,p):
@@ -19,7 +20,7 @@ def png():
     return b'\x89PNG\r\n\x1a\n'+ch(b'IHDR',struct.pack('>IIBBBBB',60,40,8,2,0,0,0))+ch(b'IDAT',zlib.compress(raw))+ch(b'IEND',b'')
 (OUT/'p.png').write_bytes(png())
 with sync_playwright() as pw:
-    br=pw.chromium.launch(); cx=br.new_context(viewport={'width':390,'height':844},device_scale_factor=2,has_touch=True,is_mobile=True,locale='ko-KR',timezone_id='America/New_York',accept_downloads=True); cx.set_default_timeout(5000)
+    br=pw.chromium.launch(); _n=br.new_context; br.new_context=lambda **k: signed(_n(**k)); cx=br.new_context(viewport={'width':390,'height':844},device_scale_factor=2,has_touch=True,is_mobile=True,locale='ko-KR',timezone_id='America/New_York',accept_downloads=True); cx.set_default_timeout(5000)
     errs=[]
     def page(c=cx):
         p=c.new_page(); p.on('pageerror',lambda e:errs.append(str(e))); p.goto(B+'/lotmaker/'); p.wait_for_selector('body[data-ready]'); return p

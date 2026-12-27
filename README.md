@@ -1,6 +1,6 @@
 # LotMaker · 랏메이커
 
-핸드메이드 상품의 레시피, 재료, 제작, 검수, 완성품 재고를 관리하는 온라인 샵용 웹앱입니다. 외부 라이브러리와 유료 API 없이 `index.html` 하나로 동작합니다. 데이터는 기기에 저장하고, 사용자가 직접 연결한 Supabase 프로젝트에만 버튼을 눌렀을 때 보냅니다.
+핸드메이드 상품의 레시피, 재료, 제작, 검수, 완성품 재고를 관리하는 온라인 샵용 웹앱입니다. `index.html` 하나로 동작하고, 로그인에만 `supabase-js`(CDN, 랏로그와 같은 버전)를 씁니다. **로그인해야 앱이 열립니다.** 데이터는 기기에 저장하고, 버튼을 눌렀을 때만 Supabase 프로젝트로 보냅니다.
 
 ## 설치
 
@@ -14,7 +14,7 @@
 
 ## 저장과 백업
 
-- 입력한 내용은 이 브라우저의 IndexedDB에 자동 저장됩니다. Supabase를 연결하지 않아도 모든 기능을 쓸 수 있습니다. **자동·실시간 동기화는 없고**, 연결하면 버튼을 눌러 수동 동기화할 수 있습니다.
+- 입력한 내용은 이 브라우저의 IndexedDB에 자동 저장됩니다. 한 번 로그인한 기기는 오프라인에서도 열려 기록할 수 있고, 다시 연결되면 로그인을 확인합니다. **자동·실시간 동기화는 없고**, 연결하면 버튼을 눌러 수동 동기화할 수 있습니다.
 - 아이폰은 Safari와 홈 화면 앱의 저장 공간이 서로 다릅니다. 한쪽만 정해서 쓰세요.
 - 전체 백업: 설정 → 전체 백업. 사진까지 JSON 한 파일에 들어갑니다. 2주 넘게 백업하지 않으면 첫 화면에 알려 줍니다.
 - 기기 옮기기: 백업 파일을 보내고 새 기기의 설정 → 백업·공유 파일 가져오기에서 엽니다.
@@ -57,7 +57,7 @@
 설정 순서는 `SUPABASE_가이드.md`에 있습니다.
 
 - 랏로그 테이블(`lotlog_orders`)과 사진(`thumbnails`)에는 `GET` 요청만 보냅니다. 앱의 모든 서버 요청은 `src/sync.js`의 `sbSend` 한 곳을 지나고, 허용한 주소가 아니면 쓰기 요청을 보내기 전에 막습니다. 다만 이것은 **앱의 제한**입니다. 랏로그의 현재 RLS는 로그인한 계정에 쓰기도 허용합니다.
-- 주소, 키, 로그인 토큰은 이 브라우저의 `localStorage`(`lotmaker:supabase`)에만 저장하고 백업 파일에 넣지 않습니다. 비밀번호는 저장하지 않습니다.
+- 로그인 화면과 세션은 `src/gate.js`가 맡습니다. 세션은 Supabase 기본 위치(`localStorage`의 `sb-…-auth-token`)에 저장해서 같은 주소의 랏로그·랏프라이스와 로그인을 함께 쓰고, 한 앱에서 로그아웃하면 같은 브라우저의 다른 앱도 로그아웃됩니다. 연결 키는 `lotmaker:supabase`에 저장합니다. 둘 다 백업 파일에 넣지 않습니다. 비밀번호는 저장하지 않습니다.
 - 테이블: `lotmaker_materials`, `lotmaker_recipes`, `lotmaker_runs`, `lotmaker_losses`, `lotmaker_goods`, `lotmaker_ledger`, `lotmaker_settings` (모두 `id`, `data jsonb`, `updated_at`). 검수 기록은 제작 건과 어긋나지 않도록 `lotmaker_runs` 안에 함께 저장합니다.
 - 올리기는 `lotmaker_push` 함수가 한 번에 처리합니다. 마지막으로 본 `updated_at`과 하나라도 다르면 아무것도 저장하지 않고 충돌로 알려 줍니다.
 - 완전 삭제한 기록은 삭제 표시로 남고, 올린 사진은 자동으로 지우지 않습니다.
@@ -85,7 +85,7 @@
 
 `python3 tests/test_pwa.py`는 크로미움의 PWA 설치 조건, 서비스 워커, 오프라인 실행을 검사합니다. `manifest.webmanifest`의 `id`는 `/lotmaker/`로 두세요. `./`로 쓰면 도메인 최상위(`/`)로 해석되어 같은 계정의 다른 앱과 같은 앱으로 취급됩니다.
 
-`python3 tests/test_supabase.py`는 로컬 PostgreSQL에 `supabase_schema.sql`을 실제로 실행하고 Supabase API를 흉내 낸 서버로 연동을 검사합니다. 실제 Supabase에는 접속하지 않습니다.
+`python3 tests/test_gate.py`는 로그인 게이트를 검사합니다(`supabase-js`는 `tests/fake_auth.py`의 대역 사용). `python3 tests/test_supabase.py`는 로컬 PostgreSQL에 `supabase_schema.sql`을 실제로 실행하고 Supabase API를 흉내 낸 서버로 연동을 검사합니다. 실제 Supabase에는 접속하지 않습니다.
 
 크로미움의 휴대폰·PC 화면 크기에서 검사했습니다. **실제 아이폰 Safari에서는 확인하지 못했습니다.** 카메라 사진 넣기, 공유 시트로 파일 저장, 화면 잠금 뒤 타이머, 홈 화면 앱의 오프라인 실행은 처음에 직접 확인해 주세요.
 

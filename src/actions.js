@@ -162,7 +162,7 @@ function lotlogForm() {
   llSrc = null;
   form({ title: '랏로그에서 불러오기', yes: '선택 항목 반영', ed: { sel: {}, cost: true, pics: true },
     html: () => { if (!llSrc) { const st = sbStatus(); return `<p>랏로그의 현재고, 개당 원가, 매입처, 보관 위치, 사진을 가져와요. 랏로그 데이터는 읽기만 하고 바꾸지 않아요.</p>
-      <section class="sec"><h3>서버에서 바로 ${bd(...st)}</h3>${SB.session ? '<button type="button" class="btn p" style="width:100%" data-a="llCloud">랏로그에서 바로 불러오기</button>' : `<p class="sub sm" style="margin-bottom:8px">랏로그 계정으로 로그인하면 파일 없이 바로 불러올 수 있어요.</p><button type="button" class="btn p" style="width:100%" data-a="goCloud">Supabase 연동하기</button>`}</section>
+      <section class="sec"><h3>서버에서 바로 ${bd(...st)}</h3><button type="button" class="btn p" style="width:100%" data-a="llCloud">랏로그에서 바로 불러오기</button></section>
       <section class="sec"><h3>다른 방법</h3><div class="btns f"><label class="btn">내보내기 파일 고르기<input type="file" class="sr" accept=".json,application/json" id="llF"></label><button type="button" class="btn" data-a="llHere">이 브라우저에서 읽기</button></div><p class="sub sm" style="margin-top:8px">파일은 랏로그 설정의 ‘데이터·출력’에서 전체 내보내기로 만들어요. 브라우저 읽기는 랏로그와 같은 주소, 같은 브라우저일 때만 돼요.</p></section>`; }
       $('#fT').textContent = '불러오기 미리보기'; const L = llDiff(llSrc, ed.cost), G = k => L.filter(d => d.kind === k), q = (v, m) => v === null ? '미확인' : nf(v) + esc(m.unit), arr = (on, a, z) => on ? `<span class="sub">${a}</span> → <b>${z}</b>` : z, lag = D.ledger.some(e => e.refl && e.outAt && llSrc.sat && llSrc.sat < e.outAt);
       const row = d => `<label class="ck" style="border-bottom:1px solid #E4E9E9;padding:7px 0;align-items:flex-start"><input type="checkbox" data-b="sel.${d.x.code}"${ed.sel[d.x.code] ? ' checked' : ''}><span style="flex:1"><b>${esc(d.c?.name || d.x.name)}</b> <span class="sub sm">${esc(d.c?.spec ?? d.x.option)}</span><span class="n sm" style="display:block">재고 ${arr(d.dq, q(d.was, d.m), q(d.now, d.m))}${d.now === null && d.x.coming ? ` <span class="sub">(검수 전 주문 ${nf(d.x.coming)}개)</span>` : ''}</span><span class="n sm" style="display:block">원가 ${arr(d.dc, d.c && costOk(d.c) ? wonx(Math.round(d.c.cost * 100) / 100) : '미확인', costOk(d.m) ? wonx(Math.round(d.m.cost * 100) / 100) : '미확인')} ${d.m.costStatus !== '미확인' ? `<span class="sub">(${d.m.costStatus})</span>` : ''}</span>${d.c?.deletedAt ? '<span class="sm" style="display:block;color:var(--warn)">휴지통에 있는 재료예요. 반영하면 복원돼요.</span>' : ''}${d.twin ? '<span class="sm" style="display:block;color:var(--warn)">직접 등록한 같은 이름의 재료가 있어요. 반영하면 따로 하나 더 생겨요.</span>' : ''}${d.now < 0 ? '<span class="sm" style="display:block;color:var(--bad)">재고가 음수가 돼요.</span>' : ''}</span></label>`;
@@ -172,15 +172,6 @@ function lotlogForm() {
 }
 const llSet = s => { if (!s.list.length) throw Error('랏로그 데이터에 재료가 없어요.'); llSrc = s; ed.sel = Object.fromEntries(llDiff(s, ed.cost).filter(d => d.kind !== 'same').map(d => [d.x.code, true])); fErr(''); paintForm(); $('#dForm .db').scrollTop = 0; };
 /* ── Supabase 연동 ── */
-function sbForm() {
-  form({ title: 'Supabase 연결 정보', ed: { url: SB.url, key: SB.key }, html: () => `<div class="fg">${f.t('Supabase Project URL', 'url', { w: 'w', ph: 'https://프로젝트.supabase.co' })}<label class="w"><span class="lab">Publishable / Anon Key</span><span style="display:flex;gap:8px"><input class="in" id="sbK" type="password" data-b="key" value="${esc(ed.key)}" autocomplete="off" autocapitalize="off" spellcheck="false"><button type="button" class="btn" data-a="showKey">보기</button></span></label></div><p class="sub sm" style="margin-top:10px">Supabase 대시보드의 Project Settings → API Keys에서 복사해요. 이 브라우저에만 저장하고 백업 파일에는 넣지 않아요. secret·service_role 키는 넣지 마세요.</p>`,
-    async save() { const url = cleanUrl(need(ed.url, 'Supabase Project URL')), key = need(ed.key, 'Publishable / Anon Key'); if (isSecret(key)) throw Error('secret(service_role) 키는 모든 데이터를 바꿀 수 있어 넣으면 안 돼요. Publishable 또는 anon 키를 넣어 주세요.'); if (/\s|[^\x21-\x7e]/.test(key)) throw Error('키에 띄어쓰기나 다른 글자가 섞여 있어요. 다시 복사해 주세요.'); const same = url === SB.url && key === SB.key; SB = { url, key, session: same ? SB.session : null }; saveSB(); sbState = { ok: false, err: '', noTable: false }; await loadBase(); memo.clear(); toast(SB.session ? '저장했어요.' : '저장했어요. 이제 로그인해 주세요.'); } });
-}
-function loginForm() {
-  if (!SB.url || !SB.key) return sbForm(); let mail = SB.email || '';
-  form({ title: 'Supabase 로그인', yes: '로그인', ed: { mail, pw: '' }, html: () => `<p class="sub" style="margin-bottom:12px">랏로그에서 쓰는 이메일과 비밀번호로 로그인하세요.</p><label><span class="lab">이메일</span><input class="in" type="email" data-b="mail" value="${esc(ed.mail)}" autocomplete="username" autocapitalize="off"></label><label style="display:block;margin-top:10px"><span class="lab">비밀번호</span><input class="in" type="password" data-b="pw" autocomplete="current-password"></label><p class="sub sm" style="margin-top:10px">비밀번호는 저장하지 않아요.</p>`,
-    async save() { const m = need(ed.mail, '이메일'); if (!ed.pw) throw Error('비밀번호를 입력해 주세요.'); SB.email = m; await sbLogin(m, ed.pw); ed.pw = ''; await loadBase(); memo.clear(); toast('로그인했어요.'); sbTest().catch(() => {}).then(() => refresh()); } });
-}
 /* 올리기·내려받기 확인 창. 충돌은 기본으로 건너뛰고, 덮어쓰기는 직접 고르게 함 */
 async function syncForm(up) {
   toast(up ? '클라우드와 비교하는 중이에요…' : '클라우드에서 확인하는 중이에요…'); const p = await getPlan(), mine = up ? p.push : p.pull, other = up ? p.pull : p.push, C = p.clash;
@@ -217,7 +208,7 @@ function importForm(pk, name) {
 }
 
 /* ════ 15. 버튼 동작 ════ */
-const syncGo = async up => { try { await syncForm(up); } catch (e) { refresh(); if (e.kind === 'login' && await ask('다시 로그인해 주세요', `<p>${esc(e.message)}</p>`, '로그인')) return loginForm(); throw e; } };
+const syncGo = async up => { try { await syncForm(up); } catch (e) { refresh(); throw e; } };
 const upd = async (s, id, fn, o) => { const n = clone(get(s, id)); const m = fn(n); await commit({ [s]: [n] }, o); refresh(); if (typeof m === 'string') toast(m); };
 const A = {
   tab: d => { tab = d.t; render(); scrollTo(0, 0); }, sub: d => { sub[tab] = d.k; render(); }, more: () => { vw().max = (vw().max || 120) + 120; refresh(); },
@@ -269,12 +260,10 @@ const A = {
   snap: async d => { if (!await ask('이 상태로 되돌릴까요?', '<p>지금 상태도 자동으로 보관하니 다시 돌아올 수 있어요.</p>', '되돌리기')) return; await applySnap(d.id); refresh(); await paintSnaps(); toast('되돌렸어요.'); },
   month: d => { month = d.k; refresh(); },
   lotlog: lotlogForm, llHere: () => { try { llSet(lotlogFromHere()); } catch (e) { fErr(e.message); } }, llAll: d => { const L = llDiff(llSrc, ed.cost).filter(x => x.kind === d.k), on = !L.every(x => ed.sel[x.x.code]); L.forEach(x => { ed.sel[x.x.code] = on; }); paintForm(); },
-  llCloud: async (d, b) => { fErr(''); b.disabled = true; b.textContent = '불러오는 중…'; try { const s = await lotlogFromCloud(); if (F) llSet(s); } catch (e) { if (F) { paintForm(); fErr(e.message); } if (e.kind === 'login' && await ask('다시 로그인해 주세요', '<p>로그인이 만료됐거나 아직 로그인하지 않았어요.</p>', '로그인')) { await closeForm(true); loginForm(); } } },
-  goCloud: async () => { await closeForm(true); open('cloud', ''); SB.url && SB.key ? loginForm() : sbForm(); },
+  llCloud: async (d, b) => { fErr(''); b.disabled = true; b.textContent = '불러오는 중…'; try { const s = await lotlogFromCloud(); if (F) llSet(s); } catch (e) { if (F) { paintForm(); fErr(e.message); } } },
   cloud: () => { open('cloud', ''); if (SB.session && navigator.onLine !== false) sbTest().catch(() => {}).then(() => { if ($('#dMain').open && stack.at(-1)?.v === 'cloud') paintMain(true); }); },
-  sbEdit: sbForm, sbIn: loginForm, showKey: (d, b) => { const i = $('#sbK'), on = i.type === 'password'; i.type = on ? 'text' : 'password'; b.textContent = on ? '숨기기' : '보기'; },
-  sbOut: async () => { if (await ask('로그아웃할까요?', '<p>이 기기에 저장된 기록은 그대로 남아요.</p>', '로그아웃')) { await sbLogout(); refresh(); toast('로그아웃했어요.'); } },
-  sbTest: async () => { try { const r = await sbTest(); refresh(); toast(`연결됐어요. 랏로그 읽기 ${r.lotlog ? '정상' : '가능(보이는 기록 없음)'}, 동기화 테이블 ${r.tables ? '준비됨' : '없음'}.`, !r.tables || !r.lotlog); } catch (e) { refresh(); if (e.kind === 'login' && await ask('다시 로그인해 주세요', `<p>${esc(e.message)}</p>`, '로그인')) return loginForm(); throw e; } },
+  sbOut: async () => { if (await ask('로그아웃할까요?', `<p>기록은 이 기기에 남고, 다시 로그인하면 보여요. 이 브라우저의 랏로그·랏프라이스도 함께 로그아웃돼요.</p>${dirtyN() ? `<p class="note" style="margin-top:10px">클라우드에 올리지 않은 변경이 ${nf(dirtyN())}개 있어요.</p>` : ''}`, '로그아웃')) await Gate.out(); },
+  sbTest: async () => { try { const r = await sbTest(); refresh(); toast(`연결됐어요. 랏로그 읽기 ${r.lotlog ? '정상' : '가능(보이는 기록 없음)'}, 동기화 테이블 ${r.tables ? '준비됨' : '없음'}.`, !r.tables || !r.lotlog); } catch (e) { refresh(); throw e; } },
   push: () => syncGo(true), pull: () => syncGo(false), lotlogOut: lotlogOutForm, outCsv: () => saveCsv(`lotlog-출고-${day()}.csv`, [['품목명', '옵션', '수량'], ...F.out.rows]),
   lotprice: lotpriceForm, priceCsv: () => { const L = Object.keys(ed.sel).filter(k => ed.sel[k]); if (!L.length) throw Error('제작 건을 골라 주세요.'); return saveCsv(`lotmaker-원가-${day()}.csv`, costRows(L)); }
 };
@@ -294,17 +283,5 @@ document.addEventListener('change', async e => {
 });
 function tick() { document.querySelectorAll('[data-tm]').forEach(el => { const r = get('runs', el.dataset.tm); if (r) el.textContent = hms(tmMs(r.timer)); }); }
 setInterval(tick, 1000); for (const k of ['online', 'offline']) addEventListener(k, () => { if (db) refresh(); });
-addEventListener('storage', e => { if (e.key === K_SB) { SB = readSB(); if (db) loadBase().then(() => { memo.clear(); refresh(); }); } }); document.addEventListener('visibilitychange', tick);
+document.addEventListener('visibilitychange', tick);
 
-/* ════ 16. 시작 ════ */
-(async () => {
-  try { db = await openDB(); await reload(); await loadBase(); } catch (e) { console.warn(e); $('#page').innerHTML = '<div class="empty"><h2>저장 공간을 열 수 없어요</h2><p class="sub">개인정보 보호 모드를 끄거나 다른 브라우저에서 열어 주세요. 저장할 수 없는 상태라 입력을 막아 두었어요.</p></div>'; return; }
-  try { bc = new BroadcastChannel('lotmaker'); bc.onmessage = async () => { await reload(); await loadBase(); refresh(); }; } catch {}
-  render(); document.body.dataset.ready = 1;
-  sweepPhotos().catch(() => {});
-  if ('serviceWorker' in navigator && isSecureContext && !window.claude) navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' }).catch(() => {});
-  const d = await kvGet('draft:recipe'); if (d) { if (await ask('작성하던 레시피가 있어요', `<p><b>${esc(d.ed.name || '이름 없는 레시피')}</b><br>이어서 쓸까요?</p>`, '이어서 쓰기', false, '버리기')) recipeForm(d.key ? get('recipes', d.key) || null : null, d.ed); else await kvDel('draft:recipe'); }
-})();
-</script>
-</body>
-</html>

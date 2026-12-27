@@ -105,9 +105,33 @@ dialog[open]{display:flex;flex-direction:column}dialog::backdrop{background:#121
 .hist{font-size:14px;display:grid;gap:6px}.hist li{display:flex;gap:10px}.hist time{color:var(--sub);white-space:nowrap}
 #view img{max-width:100%;max-height:78dvh;display:block;margin:auto}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+/* 로그인 전에는 로그인 화면 말고 아무것도 그리지 않음 (인쇄 포함) */
+.locked>*:not(#login){display:none!important}
+body:not(.locked)>#login{display:none}
+body.locked{padding:0}
+#login{min-height:100dvh;display:grid;place-items:center;padding:calc(24px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom))}
+.lcard{width:100%;max-width:360px;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:28px 22px 24px}
+.lcard img{display:block;width:64px;height:64px;border-radius:15px;margin-bottom:14px}
+.lcard h1{font-size:22px;font-weight:800;letter-spacing:-.02em}
+.lcard form{display:grid;gap:12px;margin-top:20px}
+.lcard .btn{width:100%;min-height:48px;margin-top:4px}
+@media(max-height:620px){.lcard{padding:18px 20px}.lcard img{display:none}.lcard form{margin-top:12px}#login{padding-top:calc(env(safe-area-inset-top) + 10px);padding-bottom:calc(env(safe-area-inset-bottom) + 10px)}}
 </style>
 </head>
-<body>
+<body class="locked">
+<div id="login"><div class="lcard">
+  <img src="./icons/icon-192.png" alt="" width="64" height="64">
+  <h1>LotMaker · 랏메이커</h1>
+  <p class="sub" id="lgMsg" role="status" style="margin-top:6px">불러오는 중…</p>
+  <form id="lgForm" novalidate hidden>
+    <label><span class="lab">이메일</span><input class="in" id="lgMail" type="email" autocomplete="username" autocapitalize="off" spellcheck="false"></label>
+    <label><span class="lab">비밀번호</span><input class="in" id="lgPw" type="password" autocomplete="current-password"></label>
+    <label id="lgKeyBox" hidden><span class="lab">연결 키 (Publishable / anon)</span><input class="in" id="lgKey" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sb_publishable_…"><span class="sub sm" style="display:block;margin-top:5px">처음 한 번만 입력하면 이 브라우저에 저장돼요. 랏로그와 같은 키예요.</span></label>
+    <div class="note err" id="lgErr" role="alert" hidden></div>
+    <button class="btn p" id="lgGo">로그인</button>
+  </form>
+  <button class="btn k" id="lgRetry" style="margin-top:18px" hidden>다시 시도</button>
+</div></div>
 <header class="top"><h1 class="brand">LotMaker<span>랏메이커</span></h1><nav id="nav" aria-label="주 메뉴"></nav><button class="btn ic" data-a="cloud" id="syncB" aria-label="수동 동기화"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.3-4L4 9M4 4v5h5M4 13a8 8 0 0 0 14.3 4L20 15M20 20v-5h-5"/></svg></button><button class="btn ic" data-a="settings" aria-label="설정"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button></header>
 <main class="wrap" id="page"><p class="sub">불러오는 중이에요…</p></main>
 <dialog id="dMain" aria-labelledby="mT"><div class="dh"><button class="btn ic" data-a="back" id="mBack" aria-label="뒤로"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2 id="mT"></h2><button class="btn ic" data-a="closeMain" aria-label="닫기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="db" id="mB"></div></dialog>

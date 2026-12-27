@@ -2,6 +2,7 @@
 import json, os, sys, threading, http.server, pathlib, re, struct, zlib
 from playwright.sync_api import sync_playwright
 sys.path.insert(0,str(pathlib.Path(__file__).parent)); from fake_supabase import DB, Fake, KEY, ROOT, q
+from fake_auth import lib, STORE, REAL
 LOTS=pathlib.Path(os.environ.get('LOTS','/home/claude/rambdahub')); SHOT=os.environ.get('SHOT'); R=[]
 def ok(n,c,x=''): R.append(bool(c)); print(('통과 ' if c else '실패 ')+n+('' if c else f'  → {x}'),flush=True)
 class H(http.server.SimpleHTTPRequestHandler):
@@ -20,7 +21,9 @@ try:
   with sync_playwright() as pw:
     br=pw.chromium.launch()
     def dev(w=390,h=844):
-        c=br.new_context(viewport={'width':w,'height':h},device_scale_factor=2,locale='ko-KR',has_touch=w<500); c.set_default_timeout(6000); p=c.new_page(); p.on('pageerror',lambda e:errs.append(str(e))); p.goto(B+'/lotmaker/'); p.wait_for_selector('body[data-ready]'); return c,p
+        c=br.new_context(viewport={'width':w,'height':h},device_scale_factor=2,locale='ko-KR',has_touch=w<500); c.set_default_timeout(6000); lib(c,fk.url); p=c.new_page(); p.on('pageerror',lambda e:errs.append(str(e))); p.goto(B+'/lotmaker/'); p.wait_for_selector('#lgForm:visible'); return c,p
+    def login(p,pw='pw1234',key=KEY,w=700):
+        p.locator('#lgMail').fill('a@shop.kr'); p.locator('#lgPw').fill(pw); (p.locator('#lgKey').fill(key) if p.locator('#lgKeyBox').is_visible() else None); p.locator('#lgGo').click(); p.wait_for_timeout(w); return p.locator('#lgErr').inner_text() if p.locator('#lgErr').is_visible() else ''
     def shot(p,n): p.screenshot(path=f'{SHOT}/{n}.png') if SHOT else None
     a=lambda p,n,x='':p.locator(f'[data-a="{n}"]{x}:visible').last.click()
     def save(p,w=350): p.locator('#fS').click(); p.wait_for_timeout(w); return p.locator('#fE').inner_text() if p.locator('#dForm').is_visible() and p.locator('#fE').is_visible() else ''
@@ -37,13 +40,8 @@ try:
     putll(W['rows'],"now()-interval '1 hour'"); llsum=lambda:db.sql("select md5(string_agg(id||data::text||updated_at::text,'|' order by id)) from public.lotlog_orders"); L0=llsum()
     raw=b''.join(b'\0'+bytes([90,150,200]*50) for _ in range(50)); ch=lambda t,d: struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d)); fk.files['orders/abc.png']=b'\x89PNG\r\n\x1a\n'+ch(b'IHDR',struct.pack('>IIBBBBB',50,50,8,2,0,0,0))+ch(b'IDAT',zlib.compress(raw))+ch(b'IEND',b'')
     # 연결 정보
-    src=(ROOT/'index.html').read_text(); ok('소스에 실제 주소·키 없음', not re.search(r'[a-z]{20}\.supabase\.co|sb_publishable_[A-Za-z0-9]{8}|eyJ[A-Za-z0-9_-]{20}',src))
-    c,p=dev(); ev=p.evaluate; ok('처음에는 연결 안 됨', ev("sbStatus()[0]")=='연결 안 됨'); a(p,'cloud'); a(p,'sbEdit'); f=lambda b,v:p.locator(f'#fB [data-b={b}]').fill(v)
-    f('url',fk.url); f('key','sb_secret_abcdefg'); ok('secret 키 입력 거부','secret' in save(p)); f('url','https://supabase.com/dashboard/project/x'); f('key','k'); ok('대시보드 주소 거부','.supabase.co' in save(p))
-    f('url',fk.url); f('key','wrong'); a(p,'showKey'); ok('키 보기·숨기기', p.locator('#sbK').get_attribute('type')=='text'); save(p); ok('주소·키만 있으면 로그인 필요', ev("sbStatus()[0]")=='로그인 필요')
-    def login(p,pw='pw1234'): a(p,'sbIn'); p.locator('#fB [data-b=mail]').fill('a@shop.kr'); p.locator('#fB [data-b=pw]').fill(pw); return save(p,600)
-    m=login(p); ok('잘못된 키 안내', '키가 맞지 않아요' in m,m); a(p,'closeForm'); p.locator('#aY').click(); p.wait_for_timeout(100)
-    a(p,'sbEdit'); f('key',KEY); save(p); m=login(p,'bad'); ok('비밀번호 오류 안내','비밀번호가 맞지' in m,m); p.locator('#fB [data-b=pw]').fill('pw1234'); save(p,700); ok('로그인하면 연결됨', ev("sbStatus()[0]")=='연결됨', ev("[sbStatus(),sbState]"))
+    src=(ROOT/'index.html').read_text(); ok('소스에 비밀 키 없음', not re.search(r'sb_secret_[A-Za-z0-9]{4}|eyJ[A-Za-z0-9_-]{20}',src))
+    c,p=dev(); ev=p.evaluate; m=login(p,key='wrong'); ok('잘못된 키 안내', '키가 맞지 않아요' in m,m); m=login(p,'bad'); ok('비밀번호 오류 안내','비밀번호가 맞지' in m,m); login(p); p.wait_for_selector('body[data-ready]'); a(p,'cloud'); p.wait_for_timeout(500); ok('로그인하면 연결됨', ev("sbStatus()[0]")=='연결됨', ev("[sbStatus(),sbState]"))
     ok('비밀번호를 저장하지 않음','pw1234' not in ev("JSON.stringify(localStorage)")); pres(p,'sbTest'); ok('연결 테스트: 동기화 테이블 없음 안내','동기화 테이블 없음' in tst(p),tst(p)); pres(p,'push'); ok('SQL 실행 전에는 올리기 대신 안내','supabase_schema.sql' in tst(p),tst(p)); shot(p,'s1-cloud')
     # 랏로그 불러오기
     a(p,'lotlog'); pres(p,'llCloud',900); t=p.locator('#fB').inner_text(); ok('미리보기: 새 재료 6개','새 재료 6' in t,t[:200]); shot(p,'s2-preview')
@@ -68,7 +66,7 @@ try:
     r=ev("""async()=>{const o=[];for(const [m,u] of [['PATCH','/rest/v1/lotlog_orders?id=eq.stock'],['POST','/rest/v1/lotlog_orders'],['DELETE','/rest/v1/lotlog_orders?id=neq.x'],['POST','/storage/v1/object/thumbnails/a.png'],['POST','/rest/v1/rpc/other']])try{await sbSend(m,u,{body:{}});o.push('보냄')}catch(e){o.push(e.message)}return o}"""); ok('코드에서 랏로그 쓰기를 시도해도 전송 전에 차단', all('읽기만' in x for x in r) and not any(x[0] in('PATCH','DELETE') for x in fk.log),r)
     # 세션 만료·오프라인
     ev("()=>{$('#dMain').open&&$('#dMain').close()}"); fk.valid.clear(); a(p,'lotlog'); pres(p,'llCloud'); ok('만료된 로그인은 자동 연장', '그대로' in p.locator('#fB').inner_text()); a(p,'closeForm'); p.wait_for_timeout(150); (p.locator('#aY').click() if p.locator('#dAsk').is_visible() else None)
-    fk.valid.clear(); fk.refresh_ok=False; a(p,'cloud'); p.wait_for_timeout(600); ok('연장까지 실패하면 로그인 필요 표시', ev("sbStatus()[0]")=='로그인 필요'); fk.refresh_ok=True; login(p); 
+    fk.valid.clear(); fk.refresh_ok=False; a(p,'cloud'); p.wait_for_selector('#lgForm:visible'); ok('연장까지 실패하면 로그인 화면으로', '만료' in p.locator('#lgMsg').inner_text() and ev('D.materials.length===0&&!db') and ev(f"localStorage.getItem('{STORE}')") is None); fk.refresh_ok=True; login(p); p.wait_for_selector('body[data-ready]'); a(p,'cloud'); p.wait_for_timeout(500)
     c.set_offline(True); p.wait_for_timeout(150); pres(p,'pull'); ok('오프라인 안내','오프라인' in tst(p),tst(p)); ev("async()=>{const m=clone(D.materials[0]);m.memo='오프라인 수정';await commit({materials:[m]})}"); ok('오프라인에서도 저장', ev("D.materials[0].memo")=='오프라인 수정' and ev("sbStatus()[0]")=='연결 안 됨'); c.set_offline(False); p.wait_for_timeout(150)
     # SQL·RLS
     db.schema(); db.schema(); ok('SQL을 두 번 실행해도 오류 없음, 랏로그 내용 그대로', llsum()==L1); T=['materials','recipes','runs','losses','goods','ledger','settings']
@@ -77,7 +75,7 @@ try:
     # 올리기 → 다른 기기에서 내려받기
     ev("$('#dMain').open||A.cloud()"); p.wait_for_timeout(400); n=ev("dirtyN()"); pres(p,'push'); shot(p,'s4-push'); save(p,1200); ok('올리기', f'올렸어요: 기록 {n}개, 사진 1장' in tst(p),(n,tst(p))); ok('올린 뒤 남은 변경 0개', ev("dirtyN()")==0,ev("dirtyN()"))
     CAN="(()=>JSON.stringify(STORES.map(s=>D[s].map(d=>stableS(wire(s,d))).sort())))()"
-    c2,w=dev(1366,860); wv=w.evaluate; a(w,'cloud'); a(w,'sbEdit'); w.locator('#fB [data-b=url]').fill(fk.url); w.locator('#fB [data-b=key]').fill(KEY); save(w); login(w); pres(w,'pull'); m=save(w,1200); ok('PC에서 내려받은 내용이 아이폰 화면 앱과 같음', wv(CAN)==ev(CAN),(m,tst(w))); ok('사진도 내려받음', wv("(async()=>!!(await getPhoto(photoIds()[0])))()")); ok('마지막 동기화 시각 표시', re.search(r'\d{4}-\d\d-\d\d \d\d:\d\d',w.locator('#mB').inner_text()))
+    c2,w=dev(1366,860); wv=w.evaluate; login(w); w.wait_for_selector('body[data-ready]'); a(w,'cloud'); w.wait_for_timeout(400); pres(w,'pull'); m=save(w,1200); ok('PC에서 내려받은 내용이 아이폰 화면 앱과 같음', wv(CAN)==ev(CAN),(m,tst(w))); ok('사진도 내려받음', wv("(async()=>!!(await getPhoto(photoIds()[0])))()")); ok('마지막 동기화 시각 표시', re.search(r'\d{4}-\d\d-\d\d \d\d:\d\d',w.locator('#mB').inner_text()))
     pres(w,'pull'); ok('다시 내려받으면 같다고 안내','이미 클라우드와 같아요' in tst(w),tst(w)); shot(w,'s5-pc')
     # 한쪽만 변경
     ed=lambda P,nm:P.evaluate("async n=>{const r=clone(get('recipes','r_t'));r.data.memo=n;await commit({recipes:[r]});refresh()}",nm); ed(w,'PC 메모'); ok('바꾸면 올리지 않은 변경 1개', wv("dirtyN()")==1 and wv("$('#syncB').classList.contains('dot')")); pres(w,'push'); save(w,600); pres(p,'pull'); save(p,600); ok('한쪽만 바꾼 내용은 충돌 없이 전달', ev("get('recipes','r_t').data.memo")=='PC 메모')
@@ -97,7 +95,7 @@ try:
     # 두 기기에서 각자 랏로그 불러오기, 완전 삭제
     im="async()=>{const s=await lotlogFromCloud();await applyLotlog(s,new Set(s.list.map(x=>x.code)),{cost:true})}"; ev(im); wv(im); ev("async()=>cloudPush(await getPlan())"); pl=wv("async()=>{const p=await getPlan();return [p.clash.length,p.pull.length]}"); ok('두 기기가 각자 랏로그를 불러와도 충돌로 보지 않음', pl[0]==0,pl); wv("async()=>cloudPull(await getPlan())"); ok('재료가 겹치지 않음', wv("D.materials.length")==6)
     ev("async()=>{await commit({recipes:[CLEAN.recipes({id:'del',code:'D',data:{name:'지울 것'}})]});await cloudPush(await getPlan())}"); wv("async()=>cloudPull(await getPlan())"); ev("async()=>{await commit({},{del:{recipes:['del']}});await cloudPush(await getPlan())}"); wv("async()=>cloudPull(await getPlan())"); ok('완전 삭제도 다른 기기에 전달', wv("!get('recipes','del')")); wv("async()=>cloudPush(await getPlan())"); ok('지운 기록이 되살아나지 않음', ev("async()=>{await cloudPull(await getPlan());return !get('recipes','del')}"))
-    ok('랏로그 데이터 전체가 처음부터 끝까지 그대로', llsum()==L1); a(p,'sbOut'); p.locator('#aY').click(); p.wait_for_timeout(300); ok('로그아웃해도 기기 기록 유지', ev("sbStatus()[0]")=='로그인 필요' and ev("D.materials.length")==6 and ev("SB.session===null"))
+    ok('랏로그 데이터 전체가 처음부터 끝까지 그대로', llsum()==L1); ev("()=>{$('#dMain').open&&$('#dMain').close()}"); a(p,'settings'); ok('설정에 로그인한 이메일 표시', p.locator('#acct').inner_text()=='a@shop.kr'); shot(p,'s8-settings'); a(p,'sbOut'); p.locator('#aY').click(); p.wait_for_selector('#lgForm:visible'); ok('로그아웃하면 로그인 화면, 메모리 비움', ev('D.materials.length===0&&!db') and ev(f"localStorage.getItem('{STORE}')") is None); login(p); p.wait_for_selector('body[data-ready]'); ok('다시 로그인하면 기기 기록 그대로', ev('D.materials.length')==6); a(p,'cloud'); p.wait_for_timeout(400)
     bad=[]
     for wd in (360,390,1366):
         p.set_viewport_size({'width':wd,'height':844})
