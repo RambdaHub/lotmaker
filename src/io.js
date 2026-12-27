@@ -120,7 +120,7 @@ function readLotlog(j, at) {
   const orders = (Array.isArray(j.orders) ? j.orders : []).filter(o => plain(o) && Array.isArray(o.items)), items = (Array.isArray(j.items) ? j.items : []).filter(plain), st = plain(j.stock) ? j.stock : {}, list = plain(st.list) ? st.list : {};
   const lo = plain(j.loc) ? j.loc : {}, boxes = plain(lo.locations) ? lo.locations : {}, spots = new Map(); // 랏로그 보관함 이름
   for (const p of Object.values(plain(lo.stockLocations) ? lo.stockLocations : {})) { const b = plain(p) && boxes[p.box]; if (!plain(b)) continue; const t = [b.place, b.zone, b.name].map(str).filter(Boolean).join(' → '); if (t) spots.set(p.c, new Set([...(spots.get(p.c) || []), t])); }
-  const M = new Map(), g = x => { const code = llCode(x); if (!code) return null; if (!M.has(code)) M.set(code, { code, name: str(x.name), option: str(x.option), ok: 0, seen: false, bought: 0, date: '', supplier: '', thumb: '', path: '', sum: 0, okC: 0, guess: null }); return M.get(code); };
+  const M = new Map(), g = x => { const code = llCode(x); if (!code) return null; if (!M.has(code)) M.set(code, { code, name: str(x.name), option: str(x.option), ok: 0, seen: false, bought: 0, coming: 0, date: '', supplier: '', thumb: '', path: '', sum: 0, okC: 0, guess: null }); return M.get(code); };
   const pth = x => typeof x.thumbPath === 'string' && /^[\w-]+(\/[\w-]+)*\.(webp|jpe?g|png)$/.test(x.thumbPath) ? x.thumbPath : '';
   const total = x => llInt(x.totalOrdered) ?? (llInt(x.bundleCount) ?? 1) * (llInt(x.unitPerBundle) ?? 1), pay = x => Math.round((llDec(x.price) * (llInt(x.bundleCount) ?? 1) + llDec(x.shippingFee)) * 100) / 100;
   const pic = x => typeof x.thumbUrl === 'string' && /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(x.thumbUrl) ? x.thumbUrl : '';
@@ -129,13 +129,13 @@ function readLotlog(j, at) {
     const fx = /KRW|원|₩/i.test(o.currency) ? 1 : llDec(o.fxRate) || llDec(st.fx) || 0, T = o.items.reduce((a, x) => a + pay(x), 0), P = o.items.reduce((a, x) => a + total(x), 0);
     for (const x of o.items) {
       const m = g(x); if (!m) continue; const n = total(x), ok = items.filter(i => str(i.orderId) === str(o.id) && str(i.src) === str(x.id)).reduce((a, i) => a + (llInt(i.ok) || 0), 0);
-      if (!str(o.splitOf)) m.bought += n; if (!m.date) { m.date = str(o.date); m.supplier = str(o.supplier); } m.thumb ||= pic(x); m.path ||= pth(x);
+      if (!str(o.splitOf)) m.bought += n; if (o.status !== '발주대기' && !items.some(i => str(i.orderId) === str(o.id) && str(i.src) === str(x.id) && i.ok != null && i.ok !== '')) m.coming += n; if (!m.date) { m.date = str(o.date); m.supplier = str(o.supplier); } m.thumb ||= pic(x); m.path ||= pth(x);
       if (fx && ok) { m.sum += pay(x) * fx + llDec(o.extraCost) * (T ? pay(x) / T : P ? n / P : 0); m.okC += ok; }
       if (fx && n && !str(o.splitOf) && m.guess === null) m.guess = pay(x) * fx / n;
     }
   }
   for (const [code, e] of Object.entries(list)) if (!M.has(code) && plain(e) && e.adj && str(e.name)) M.set(code, { code, name: str(e.name), option: str(e.option), ok: 0, seen: true, bought: 0, date: '', supplier: '', thumb: '', sum: 0, okC: 0, guess: null });
-  return { at, list: [...M.values()].map(m => { const e = plain(list[m.code]) ? list[m.code] : {}; return { code: m.code, name: m.name, option: m.option, now: m.ok + (Math.round(+e.adj) || 0), ok: m.ok, bought: m.bought, date: m.date, supplier: m.supplier, loc: str(e.loc) || [...(spots.get(m.code) || [])].join(', '), thumb: m.thumb, path: m.path || '',
+  return { at, list: [...M.values()].map(m => { const e = plain(list[m.code]) ? list[m.code] : {}; return { code: m.code, name: m.name, option: m.option, now: m.seen || Math.round(+e.adj) ? m.ok + (Math.round(+e.adj) || 0) : null, ok: m.seen ? m.ok : null, coming: m.coming, bought: m.bought, date: m.date, supplier: m.supplier, loc: str(e.loc) || [...(spots.get(m.code) || [])].join(', '), thumb: m.thumb, path: m.path || '',
     cost: m.okC && m.sum ? fix(m.sum / m.okC) : m.guess ? fix(m.guess) : null, costStatus: m.okC && m.sum ? '실측' : m.guess ? '예상' : '미확인' }; }).sort((a, b) => a.name.localeCompare(b.name, 'ko')) };
 }
 function lotlogFromFile(text) {
@@ -155,7 +155,7 @@ const llMat = code => D.materials.find(m => m.llCode === code && !m.deletedAt) |
 function llNext(x, src, cost) {
   const c = llMat(x.code), f = c?.ll?.factor || 1, unit = x.cost === null ? null : fix(x.cost / f), id = 'm_ll_' + x.code;
   const m = c ? clone(c) : { id: get('materials', id) ? uid('m_') : id, code: newCode('M'), llCode: x.code, name: x.name, spec: x.option, color: '', texture: '', supplier: x.supplier, unit: '개', cost: unit, costStatus: x.costStatus, costSrc: 'lotlog', loss: null, alt: '', loc: x.loc, memo: '', photos: [], createdAt: Date.now() };
-  m.llName = x.name; m.llOpt = x.option; m.ll = { now: x.now, factor: f, at: src.at, ok: x.ok, bought: x.bought, date: x.date, ...(src.sat ? { sat: src.sat } : {}) };
+  m.llName = x.name; m.llOpt = x.option; m.ll = { now: x.now, factor: f, at: src.at, seen: x.now !== null, ok: x.ok, coming: x.coming, bought: x.bought, date: x.date, ...(src.sat ? { sat: src.sat } : {}) };
   if (c && cost && c.costSrc === 'lotlog' && unit !== null && c.costStatus !== '확정') { m.cost = unit; m.costStatus = x.costStatus; }
   if (c && !m.loc && x.loc) m.loc = x.loc; delete m.deletedAt; return [c, m];
 }

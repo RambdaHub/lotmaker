@@ -128,9 +128,11 @@ function needs(data, qty, look = lookNow) {
 const ledgerOf = id => once('L' + id, () => D.ledger.filter(e => e.mat === id).sort((a, b) => a.t - b.t || (a.id < b.id ? -1 : 1)));
 // 랏로그 반영 완료로 표시했어도, 불러온 랏로그 재고가 출고 CSV를 만든 때보다 옛것이면(sat < outAt) 아직 반영 전으로 봄
 const inLot = (e, ll) => !!e.refl && e.refl <= ll.at && !(ll.sat && e.outAt && ll.sat < e.outAt);
+// 랏로그에서 한 번도 검수·조정하지 않은 품목은 0개가 아니라 null(미확인). seen이 없는 옛 기록은 현재고와 정상 입고가 모두 0이면 미확인으로 봄
+const llNow = ll => ll.now === null || ll.now === undefined || (ll.seen === undefined && !ll.now && !ll.ok) ? null : ll.now;
 const onHand = m => once('H' + m.id, () => handOf(m));
 const handOf = m => {
-  if (m.ll) return fix(ledgerOf(m.id).reduce((v, e) => ['사용', '손실', '정정'].includes(e.k) && !inLot(e, m.ll) ? v + e.q : v, m.ll.now * m.ll.factor));
+  if (m.ll) return llNow(m.ll) === null ? null : fix(ledgerOf(m.id).reduce((v, e) => ['사용', '손실', '정정'].includes(e.k) && !inLot(e, m.ll) ? v + e.q : v, llNow(m.ll) * m.ll.factor));
   let v = null; for (const e of ledgerOf(m.id)) if (e.k === '실사') v = e.set; else if (v !== null) v += e.q; return v === null ? null : fix(v);
 };
 const isActive = r => !r.close && !r.deletedAt;
